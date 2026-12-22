@@ -1,0 +1,62 @@
+name: WS1 snapshot image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect GHCR token scope
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, urllib.parse, urllib.request
+          user = os.environ["GHCR_USER"]
+          token = os.environ["GHCR_TOKEN"]
+          for repo in ("itsablabla/hybro", "itsablabla/hybro-ws1"):
+              scope = urllib.parse.quote("repository:%s:pull,push" % repo)
+              req = urllib.request.Request("https://ghcr.io/token?service=ghcr.io&scope=" + scope)
+              cred = base64.b64encode(("%s:%s" % (user, token)).encode()).decode()
+              req.add_header("Authorization", "Basic " + cred)
+              try:
+                  body = json.load(urllib.request.urlopen(req))
+                  jwt = body.get("token") or body.get("access_token") or ""
+                  payload = jwt.split(".")[1] if jwt.count(".") == 2 else ""
+                  pad = "=" * (-len(payload) % 4)
+                  claims = json.loads(base64.urlsafe_b64decode(payload + pad)) if payload else {}
+                  print(repo, "access:", claims.get("access"))
+              except Exception as exc:
+                  print(repo, "error:", exc)
+          PY
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to the container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/itsablabla/hybro-ws1:ws1-9dde759
+            ghcr.io/itsablabla/hybro-ws1:ws1-latest
