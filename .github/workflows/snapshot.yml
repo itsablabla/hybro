@@ -58,5 +58,5 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ghcr.io/itsablabla/hybro-ws1:ws1-9dde759
+            ghcr.io/itsablabla/hybro-ws1:ws1-e96e836
             ghcr.io/itsablabla/hybro-ws1:ws1-latest
